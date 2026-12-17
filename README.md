@@ -14,7 +14,34 @@ Small Wayland popup to search **emoji**, **Nerd Font** glyphs, and **kaomoji**. 
 nix-shell --run "python -m glyphpop"
 ```
 
-Enter copies and tries to paste (`wl-copy` + `wtype` Ctrl+V). Shift+Enter copies only. Escape closes.
+Type to filter (every word must match; emoji also match their Unicode names).
+
+| Key | Action |
+| --- | --- |
+| Enter / double-click | copy (`wl-copy`), hide, then paste into the previously focused window (`wtype`) |
+| Shift+Enter | copy only |
+| Up / Down / PgUp / PgDn | move selection (focus stays in the search box) |
+| Tab / Shift+Tab | cycle kind: all → emoji → nerd → kaomoji |
+| Escape, or click elsewhere | close |
+
+Paste mode (`GLYPHPOP_PASTE_MODE`):
+
+- `type` (default): `wtype -- <text>` types the glyph directly. Works in terminals too.
+- `ctrl-v`: `wtype` sends Ctrl+V.
+- `ctrl-shift-v`: `wtype` sends Ctrl+Shift+V (terminals).
+
+The window's Wayland `app_id` is `glyphpop`. Float it in your compositor:
+
+```
+# sway
+for_window [app_id="glyphpop"] floating enable, move position center
+bindsym $mod+period exec cd ~/Dropbox/Projects/Glyphpop && nix-shell --run "python -m glyphpop"
+
+# niri
+window-rule { match app-id="glyphpop"; open-floating true; }
+```
+
+Nerd Font glyphs need a Nerd Font installed (Qt falls back to it through fontconfig).
 
 ## Test
 
@@ -36,8 +63,10 @@ glyphpop/
   catalog.py
   paste.py
 tests/
+  conftest.py      # app fixture; fakes wl-copy/wtype so tests never touch the real clipboard
   test_smoke.py
   test_catalog.py
+  test_copy.py
 ```
 
 ## Notes

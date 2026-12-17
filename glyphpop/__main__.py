@@ -10,6 +10,8 @@ def main() -> int:
     app = create_app()
     win = PopupWindow()
     win.show()
+    win.raise_()
+    win.activateWindow()
     return app.exec()
 
 

@@ -24,5 +24,9 @@ def create_app(argv=None) -> QApplication:
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName("AgentGarden")
+    # Wayland app_id, so compositor rules can float/centre the popup:
+    #   sway: for_window [app_id="glyphpop"] floating enable
+    #   niri: window-rule { match app-id="glyphpop"; open-floating true; }
+    app.setDesktopFileName("glyphpop")
     app.setQuitOnLastWindowClosed(True)
     return app

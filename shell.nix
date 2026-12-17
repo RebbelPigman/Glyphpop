@@ -23,7 +23,7 @@ pkgs.mkShell {
   ];
 
   shellHook = ''
-    export QT_PLUGIN_PATH="${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}''${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    export QT_PLUGIN_PATH="${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}:${pkgs.qt6.qtwayland}/${pkgs.qt6.qtbase.qtPluginPrefix}''${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
     export PYTHONPATH="$PWD''${PYTHONPATH:+:$PYTHONPATH}"
 
     if [ -z "''${QT_QPA_PLATFORMTHEME-}" ]; then

@@ -1,12 +1,15 @@
 """In-process catalog: emoji, Nerd Font glyphs, kaomoji.
 
-Each entry is (kind, glyph, name, tags). Search is case-insensitive
-substring over name + tags + glyph.
+Each entry is (kind, glyph, name, tags). Search is case-insensitive:
+every query word must be a substring of kind + glyph + name + tags
+(+ Unicode name for emoji). Results are ranked by how well the name matches.
 """
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
+from functools import cached_property
 
 KINDS = ("emoji", "nerd", "kaomoji")
 
@@ -18,8 +21,22 @@ class Entry:
     name: str
     tags: str
 
+    @cached_property
     def haystack(self) -> str:
-        return f"{self.kind} {self.glyph} {self.name} {self.tags}".lower()
+        """Lower-case search text: kind, glyph, name, tags, Unicode names."""
+        return f"{self.kind} {self.glyph} {self.name} {self.tags} {_unicode_names(self)}".lower()
+
+
+def _unicode_names(entry: Entry) -> str:
+    """Official Unicode names for emoji (e.g. 'FACE WITH TEARS OF JOY')."""
+    if entry.kind != "emoji":
+        return ""
+    names = []
+    for ch in entry.glyph:
+        name = unicodedata.name(ch, "")
+        if name and not name.startswith("VARIATION SELECTOR"):
+            names.append(name)
+    return " ".join(names)
 
 
 def _e(glyph: str, name: str, tags: str = "") -> Entry:
@@ -147,60 +164,104 @@ ENTRIES: tuple[Entry, ...] = (
     _e("🌧️", "rain", "cloud"),
     _e("❄️", "snowflake", "cold"),
     # --- nerd font (private-use; needs a Nerd Font installed) ---
-    _n("\ue7a8", "nixos", "linux distro nf"),
-    _n("\uf17c", "linux", "tux nf"),
-    _n("\ue62b", "git", "vcs nf"),
-    _n("\uf418", "git branch", "vcs nf"),
-    _n("\uf417", "git commit", "vcs nf"),
-    _n("\uf412", "git merge", "vcs nf"),
-    _n("\uf409", "github", "octocat nf"),
-    _n("\ue73c", "python", "lang nf"),
-    _n("\ue781", "rust", "lang nf"),
-    _n("\ue781", "rust alt", "lang nf"),
-    _n("\uf313", "folder", "dir nf"),
-    _n("\uf07c", "folder open", "dir nf"),
-    _n("\uf15b", "file", "doc nf"),
-    _n("\uf121", "code", "brackets nf"),
-    _n("\uf120", "terminal", "shell nf"),
-    _n("\ue795", "terminal alt", "shell nf"),
-    _n("\uf013", "gear", "settings nf"),
-    _n("\uf023", "lock", "secure nf"),
-    _n("\uf09c", "unlock", "open nf"),
-    _n("\uf0c1", "link", "chain nf"),
-    _n("\uf002", "search", "find nf"),
-    _n("\uf0e7", "bolt", "flash nf"),
-    _n("\uf005", "star", "favorite nf"),
-    _n("\uf004", "heart", "love nf"),
-    _n("\uf06a", "warning", "alert nf"),
-    _n("\uf05a", "info", "about nf"),
-    _n("\uf00c", "check", "ok nf"),
-    _n("\uf00d", "times", "close nf"),
-    _n("\uf01e", "undo", "back nf"),
-    _n("\uf021", "refresh", "reload nf"),
-    _n("\uf0c7", "save", "disk nf"),
-    _n("\uf0c5", "copy", "clipboard nf"),
-    _n("\uf0ea", "paste", "clipboard nf"),
-    _n("\uf0c4", "cut", "scissors nf"),
-    _n("\uf0e0", "envelope", "mail nf"),
-    _n("\uf015", "home", "house nf"),
-    _n("\uf007", "user", "person nf"),
-    _n("\uf0c0", "users", "group nf"),
-    _n("\uf1c0", "database", "db nf"),
-    _n("\uf233", "server", "host nf"),
-    _n("\uf0ac", "globe", "web nf"),
-    _n("\uf1eb", "wifi", "network nf"),
-    _n("\uf0e4", "dashboard", "gauge nf"),
-    _n("\uf1b2", "cube", "3d nf"),
-    _n("\uf1c9", "css3", "web nf"),
-    _n("\uf13b", "html5", "web nf"),
-    _n("\ue718", "nodejs", "js nf"),
-    _n("\ue73e", "react", "js nf"),
-    _n("\ue6a9", "docker", "container nf"),
-    _n("\uf308", "arch", "linux nf"),
-    _n("\uf17a", "windows", "os nf"),
-    _n("\uf179", "apple", "os nf"),
-    _n("\ue615", "vim", "editor nf"),
-    _n("\ue62b", "git logo", "vcs nf"),
+    # Codepoints follow Nerd Fonts v3 sets: font-logos (f300+), Font Awesome 4
+    # (f000+), devicons (e700+), seti (e5fa+), octicons (f400+), powerline (e0a0+).
+    # Distro / OS logos
+    _n("\uf313", "nixos", "linux distro nix logo"),
+    _n("\uf303", "arch linux", "distro logo"),
+    _n("\uf306", "debian", "distro logo"),
+    _n("\uf30a", "fedora", "distro logo"),
+    _n("\uf31b", "ubuntu", "distro logo"),
+    _n("\uf17c", "linux", "tux penguin os"),
+    _n("\uf17a", "windows", "os logo"),
+    _n("\uf179", "apple", "macos os logo"),
+    _n("\uf308", "docker", "container whale logo"),
+    # Dev / VCS
+    _n("\ue702", "git", "vcs logo"),
+    _n("\uf1d3", "git square", "vcs logo"),
+    _n("\uf418", "git branch", "vcs octicon"),
+    _n("\uf417", "git commit", "vcs octicon"),
+    _n("\uf126", "code fork", "git branch vcs"),
+    _n("\uf09b", "github", "octocat vcs"),
+    _n("\ue0a0", "powerline branch", "git vcs prompt"),
+    _n("\ue0a2", "powerline lock", "readonly prompt"),
+    _n("\ue0b0", "powerline arrow right", "separator prompt solid"),
+    _n("\ue0b1", "powerline arrow right thin", "separator prompt"),
+    _n("\ue0b2", "powerline arrow left", "separator prompt solid"),
+    _n("\ue0b3", "powerline arrow left thin", "separator prompt"),
+    _n("\ue7a8", "rust", "lang ferris"),
+    _n("\ue73c", "python", "lang snake"),
+    _n("\ue718", "nodejs", "js javascript lang"),
+    _n("\ue62b", "vim", "editor"),
+    _n("\ue795", "terminal", "shell prompt devicon"),
+    _n("\uf120", "terminal prompt", "shell console"),
+    _n("\uf121", "code", "brackets source"),
+    _n("\uf188", "bug", "debug issue"),
+    _n("\uf13c", "css3", "web style"),
+    _n("\uf13b", "html5", "web markup"),
+    # Files / system
+    _n("\uf07b", "folder", "dir directory"),
+    _n("\uf07c", "folder open", "dir directory"),
+    _n("\uf15b", "file", "doc document"),
+    _n("\uf1c0", "database", "db storage"),
+    _n("\uf233", "server", "host rack"),
+    _n("\uf0c2", "cloud", "weather sync"),
+    _n("\uf019", "download", "save arrow"),
+    _n("\uf093", "upload", "send arrow"),
+    _n("\uf1f8", "trash", "delete bin"),
+    _n("\uf013", "gear", "cog settings"),
+    _n("\uf023", "lock", "secure"),
+    _n("\uf09c", "unlock", "open"),
+    _n("\uf084", "key", "password secret"),
+    _n("\uf0c1", "link", "chain url"),
+    _n("\uf002", "search", "find magnify"),
+    _n("\uf0c7", "save", "floppy disk"),
+    _n("\uf0c5", "copy", "files clipboard"),
+    _n("\uf0ea", "paste", "clipboard"),
+    _n("\uf0c4", "cut", "scissors"),
+    _n("\uf040", "pencil", "edit write"),
+    _n("\uf0e2", "undo", "back revert"),
+    _n("\uf021", "refresh", "reload sync"),
+    # Status / UI
+    _n("\uf00c", "check", "ok done tick"),
+    _n("\uf00d", "times", "close x cross"),
+    _n("\uf071", "warning", "alert exclamation triangle"),
+    _n("\uf06a", "exclamation circle", "alert error"),
+    _n("\uf05a", "info", "about information circle"),
+    _n("\uf0e7", "bolt", "flash lightning power"),
+    _n("\uf005", "star", "favorite"),
+    _n("\uf004", "heart", "love"),
+    _n("\uf0f3", "bell", "notification alarm"),
+    _n("\uf02b", "tag", "label"),
+    _n("\uf02e", "bookmark", "save"),
+    _n("\uf015", "home", "house"),
+    _n("\uf007", "user", "person account"),
+    _n("\uf0c0", "users", "group people"),
+    _n("\uf0e0", "envelope", "mail email"),
+    _n("\uf0ac", "globe", "web world internet"),
+    _n("\uf1eb", "wifi", "network wireless"),
+    _n("\uf0e4", "dashboard", "gauge tachometer"),
+    _n("\uf1b2", "cube", "3d box"),
+    _n("\uf135", "rocket", "launch deploy"),
+    _n("\uf0f4", "coffee", "cup mug"),
+    _n("\uf001", "music", "note audio"),
+    _n("\uf028", "volume up", "sound audio speaker"),
+    _n("\uf240", "battery full", "power"),
+    _n("\uf186", "moon", "night dark"),
+    _n("\uf185", "sun", "day light"),
+    _n("\uf073", "calendar", "date"),
+    _n("\uf017", "clock", "time"),
+    _n("\uf030", "camera", "photo"),
+    _n("\uf03e", "picture", "image photo"),
+    _n("\uf04b", "play", "media start"),
+    _n("\uf04c", "pause", "media"),
+    _n("\uf04d", "stop", "media"),
+    _n("\uf061", "arrow right", "direction"),
+    _n("\uf060", "arrow left", "direction"),
+    _n("\uf062", "arrow up", "direction"),
+    _n("\uf063", "arrow down", "direction"),
+    _n("\uf067", "plus", "add"),
+    _n("\uf068", "minus", "remove subtract"),
     # --- kaomoji ---
     _k("(◕‿◕)", "happy cute", "smile"),
     _k("(｡♥‿♥｡)", "love eyes", "heart"),
@@ -245,13 +306,35 @@ ENTRIES: tuple[Entry, ...] = (
 )
 
 
+def _rank(entry: Entry, q: str, tokens: list[str]) -> int:
+    """Lower is better. Assumes every token already matched the haystack."""
+    name = entry.name.lower()
+    if name == q:
+        return 0
+    if name.startswith(q):
+        return 1
+    words = name.split()
+    if any(w.startswith(tokens[0]) for w in words):
+        return 2
+    if q in name:
+        return 3
+    return 4
+
+
 def search(query: str, kind: str | None = None) -> list[Entry]:
-    """Return matching entries. Empty query lists a short head of each kind."""
-    q = query.strip().lower()
+    """Return matching entries, best first.
+
+    Every whitespace-separated token must appear (substring) in the entry's
+    kind, glyph, name, tags, or Unicode name. Empty query lists the whole
+    (kind-filtered) catalog in catalog order.
+    """
+    q = " ".join(query.lower().split())
     pool = ENTRIES
     if kind in KINDS:
         pool = tuple(e for e in pool if e.kind == kind)
     if not q:
-        # Keep the popup snappy: first 40 of the filtered pool.
-        return list(pool[:40])
-    return [e for e in pool if q in e.haystack()]
+        return list(pool)
+    tokens = q.split()
+    hits = [e for e in pool if all(t in e.haystack for t in tokens)]
+    # sorted() is stable, so ties keep catalog order.
+    return sorted(hits, key=lambda e: _rank(e, q, tokens))
