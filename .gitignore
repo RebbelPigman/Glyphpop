@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+result
+result-*
+reports/*.png
+*.egg-info/
